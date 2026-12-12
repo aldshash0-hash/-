@@ -130,13 +130,15 @@ const blob64=b=>new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>re
 const v=id=>$("#"+id).value,cur=()=>SRC.courses.find(c=>c.id==sel);
 const detect=()=>{const h=location.hostname;if(!h.endsWith(".github.io"))return "";const s=location.pathname.split("/")[1];return h.split(".")[0]+"/"+(s&&!s.includes(".")?s:h)};
 const defSRC=()=>({settings:JSON.parse(JSON.stringify(D.settings||{})),courses:[],trash:[]});
-function loginView(){const sv=LS.g("ak_gh",{});app.innerHTML=`<div class="card auth"><h2 class="cal">دخول المدير</h2><label>المستودع (المستخدم/الاسم)</label><input id="ar" dir="ltr" value="${esc(sv.rp||detect())}"><label>رمز GitHub (Token)</label><input id="at" type="password" dir="ltr" value="${esc(sv.t||"")}" autocomplete="off"><label>كلمة سر المدير (6 أحرف على الأقل، والأطول أقوى)</label><input id="ap" type="password" dir="ltr" autocomplete="off"><label>تأكيد كلمة السر (أول مرة فقط)</label><input id="ap2" type="password" dir="ltr" autocomplete="off"><label><input type="checkbox" id="rm" checked>تذكّر الرمز على هذا الجهاز (فتدخل لاحقًا بكلمة السر فقط)</label><div class="row"><button class="btn p" data-a="enter">دخول</button></div></div>`}
+function loginView(){const sv=LS.g("ak_gh",{});
+if(sv.t){app.innerHTML=`<div class="card auth"><h2 class="cal">دخول المدير</h2><label>كلمة السر</label><input id="ap" type="password" dir="ltr" autocomplete="off"><input type="hidden" id="ar" value="${esc(sv.rp)}"><input type="hidden" id="at" value="${esc(sv.t)}"><input type="checkbox" id="rm" checked hidden><div class="row"><button class="btn p" data-a="enter">دخول</button><button class="btn" data-a="resetDev">إعداد جهاز جديد</button></div></div>`;$("#ap").focus();return}
+app.innerHTML=`<div class="card auth"><h2 class="cal">إعداد دخول المدير (مرة واحدة على هذا الجهاز)</h2><label>المستودع (المستخدم/الاسم)</label><input id="ar" dir="ltr" value="${esc(sv.rp||detect())}"><label>رمز GitHub (Token)</label><input id="at" type="password" dir="ltr" autocomplete="off"><label>كلمة سر المدير</label><input id="ap" type="password" dir="ltr" autocomplete="off"><label>تأكيد كلمة السر</label><input id="ap2" type="password" dir="ltr" autocomplete="off"><input type="checkbox" id="rm" checked hidden><div class="row"><button class="btn p" data-a="enter">حفظ ودخول</button></div><p class="muted">بعد هذا الإعداد يطلب منك الدخول كلمة السر فقط.</p></div>`}
 async function enter(b){const rp=v("ar").trim(),[o,r]=rp.split("/");GH={o,r,t:v("at").trim()};PW=v("ap");if(!o||!r||!GH.t||!PW)return toast("املأ الحقول المطلوبة");b.disabled=true;
 try{const rr=await gh("");if(!rr.ok)throw await ghErr(rr);const j=await rr.json();if(!j.permissions||!j.permissions.push)throw new Error("الرمز لا يملك صلاحية الكتابة (Contents: Read and write)");
 const raw=await getRaw("source.enc");
-if(raw){const f=JSON.parse(dec.decode(raw));try{SRC=JSON.parse(dec.decode(await unseal(await kdf(PW,ub(f.salt),300000),f)))}catch(e){throw new Error("كلمة سر المدير غير صحيحة")}}
-else{if(PW.length<6)throw new Error("كلمة السر قصيرة (6 أحرف على الأقل)");if(PW!==v("ap2"))throw new Error("كلمتا السر غير متطابقتين");SRC=defSRC()}
-weakPw=PW.length<12;SRC.trash=SRC.trash||[];LS.s("ak_gh",$("#rm").checked?{rp,t:GH.t}:{});adminOn=true;nav();toast("أهلًا بك أيها المدير");aview()}catch(e){toast(e.message);b.disabled=false}}
+if(raw){const f=JSON.parse(dec.decode(raw));try{SRC=JSON.parse(dec.decode(await unseal(await kdf(PW,ub(f.salt),300000),f)))}catch(e){throw new Error("كلمة السر غير صحيحة")}}
+else{if(PW.length<6)throw new Error("كلمة السر قصيرة (6 أحرف على الأقل)");if($("#ap2")&&PW!==v("ap2"))throw new Error("كلمتا السر غير متطابقتين");SRC=defSRC()}
+weakPw=PW.length<12;SRC.trash=SRC.trash||[];LS.s("ak_gh",$("#rm").checked?{rp,t:GH.t}:{});adminOn=true;nav();toast("أهلًا بك أيها المدير");aview()}catch(e){if(/الرمز/.test(e.message))LS.s("ak_gh",{});toast(e.message);b.disabled=false}}
 const selc=()=>`<div class="card"><div class="row"><select id="sc" style="flex:1">${SRC.courses.map(x=>`<option value="${x.id}" ${x.id==sel?"selected":""}>${esc(x.title)}</option>`).join("")}</select>${tab=="c"?`<button class="btn p" data-a="nc">+ كورس جديد</button>`:""}</div></div>`;
 function aview(){if(!cur())sel=(SRC.courses[0]||{}).id||"";const c=cur(),T=[["c","الكورسات والدروس"],["k","أكواد التفعيل"],["s","الإعدادات"],["p","النشر"]],np=Object.keys(pend).length;
 let h=`${weakPw?`<div class="warn">⚠️ كلمة السر قصيرة: من يخمّنها قد يفتح الدروس المدفوعة. الأفضل تغييرها من «الإعدادات».</div>`:""}<div class="tabs">${T.map(([k,n])=>`<button class="btn ${k==tab?"p":""}" data-a="t|${k}">${n}</button>`).join("")}</div>`;
@@ -164,7 +166,7 @@ const salt=crypto.getRandomValues(new Uint8Array(16)),sb=await seal(await kdf(PW
 await put("source.enc",b64(enc.encode(JSON.stringify({salt:b64(salt),...sb}))),"source");await put("data.json",b64(enc.encode(JSON.stringify(out))),"publish");
 for(const t of trashed)await del(t);prog(100);log("تم النشر ✓ ستظهر التعديلات للطلاب خلال دقيقة إلى دقيقتين.")}
 const ask=m=>new Promise(r=>{const d=$("#modal");d.innerHTML=`<div class="card"><p>${esc(m)}</p><div class="row"><button class="btn d" id="ay">تأكيد</button><button class="btn" id="an">إلغاء</button></div></div>`;d.hidden=false;$("#ay").onclick=()=>{d.hidden=true;r(true)};$("#an").onclick=()=>{d.hidden=true;r(false)}});
-const AH={enter:(x,y,b)=>enter(b),t:x=>{tab=x;ed=null;aview()},
+const AH={enter:(x,y,b)=>enter(b),resetDev:()=>{LS.s("ak_gh",{});loginView()},t:x=>{tab=x;ed=null;aview()},
 nc:()=>{const c={id:rid(6),title:"كورس جديد",grade:GR[0],price:100,desc:"",lessons:[],codes:[]};SRC.courses.push(c);sel=c.id;aview()},
 saveC:()=>{Object.assign(cur(),{title:v("ct"),grade:v("cg"),price:+v("cp")||0,desc:v("cd")});toast("تم الحفظ محليًا");aview()},
 delC:async()=>{if(await ask("حذف الكورس بكل دروسه وأكواده؟")){cur().lessons.forEach(trash);SRC.courses=SRC.courses.filter(c=>c.id!=sel);sel="";ed=null;aview()}},
@@ -186,7 +188,7 @@ pub:async(x,y,b)=>{b.disabled=true;try{await publish()}catch(e){toast(e.message)
 out:()=>{SRC=null;adminOn=false;GH={o:"",r:"",t:""};PW="";nav();home()}};
 const H={g:x=>{grade=x;home()},c:x=>course(x),l:(x,y)=>lesson(x,y),h:home,r:results,cp:copyNum,act:x=>activate(x),sub:(x,y)=>submit(x,y),pv:(x,y)=>playV(x,y),fs:fsv,pp:(x,y)=>openP(x,y),adm:()=>aview()};
 document.addEventListener("click",e=>{const b=e.target.closest("[data-a]");if(!b)return;const[a,x,y]=b.dataset.a.split("|");if(["g","c","l","h","r","adm","t"].includes(a))scrollTo(0,0);if(H[a])H[a](x,y);else if(AH[a])AH[a](x,y,b)});
-document.addEventListener("keydown",e=>{if(e.key=="Enter"&&$("#ap")&&document.activeElement.id=="ap2")enter($("[data-a=enter]"))});
+document.addEventListener("keydown",e=>{if(e.key=="Enter"&&["ap","ap2"].includes(document.activeElement.id))enter($("[data-a=enter]"))});
 document.querySelectorAll("[data-leg]").forEach(a=>a.onclick=()=>{const m=$("#modal");m.innerHTML=`<div class="card"><h3>${a.textContent}</h3><p>${esc((ST.legal||{})[a.dataset.leg]||"")}</p><button class="btn p" id="mc">إغلاق</button></div>`;m.hidden=false;$("#mc").onclick=()=>m.hidden=true});
 $("#adl").onclick=()=>{adminOn&&SRC?aview():loginView()};
 (async()=>{try{const r=await fetch("data.json?t="+Math.floor(Date.now()/60000));D=await r.json();ST=D.settings||{};brand();nav();home();for(const c of D.courses)if(codes[c.id])await unlock(c,codes[c.id]);home()}catch(e){app.innerHTML=`<div class="card"><h3>تعذّر تحميل البيانات</h3><p class="muted">تأكد أن ملف data.json موجود بجانب index.html.</p></div>`}})();
